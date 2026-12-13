@@ -1,7 +1,7 @@
 {
   "name": "Мопсы: Дорога в Мопсоград",
   "short_name": "Мопсоград",
-  "start_url": "/index.html",
+  "start_url": "/mopsograd/index.html",
   "display": "fullscreen",
   "orientation": "landscape",
   "background_color": "#111111",
