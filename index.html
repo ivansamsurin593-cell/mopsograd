@@ -1,0 +1,1183 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<title>Мопсы: Дорога в Мопсоград</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+  body { background: #1a120b; color: #fff; font-family: 'Segoe UI', Tahoma, sans-serif; overflow: hidden; width: 100vw; height: 100vh; }
+  canvas { display: block; width: 100%; height: 100%; }
+  #hud { position: fixed; top: 6px; left: 6px; right: 6px; display: flex; justify-content: space-between; pointer-events: none; font-size: 10.5px; z-index: 10; }
+  .panel { background: rgba(18, 12, 8, 0.85); border: 1px solid #9c6b3b; border-radius: 8px; padding: 5px 8px; pointer-events: auto; line-height: 1.32; }
+  .hp-bar { font-weight: bold; }
+  #boss-bar { position: fixed; top: 74px; left: 50%; transform: translateX(-50%); background: rgba(90, 10, 10, 0.92); border: 2px solid #ff4d4d; border-radius: 8px; padding: 4px 14px; font-size: 12px; font-weight: bold; display: none; z-index: 14; color: #fff; }
+  #dialog-box { position: fixed; top: 102px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.88); border: 2px solid #e09f3e; border-radius: 10px; padding: 6px 12px; font-size: 11.5px; max-width: 90%; text-align: center; display: none; z-index: 15; color: #ffe8a3; }
+  #friend-req-btn { position: fixed; top: 152px; left: 50%; transform: translateX(-50%); background: linear-gradient(180deg, #d97706, #92400e); border: 2px solid #fde047; color: #fff; padding: 7px 13px; border-radius: 12px; font-size: 12px; font-weight: bold; display: none; z-index: 25; }
+  #controls { position: fixed; bottom: 10px; left: 6px; right: 6px; display: flex; justify-content: space-between; align-items: flex-end; pointer-events: none; z-index: 20; }
+  .btn-group { display: flex; gap: 4px; flex-wrap: wrap; max-width: 49%; pointer-events: auto; }
+  button { background: linear-gradient(180deg, #5c3d24, #362212); color: #fff; border: 1.5px solid #c98a4b; border-radius: 8px; padding: 7px 8px; font-size: 10.5px; font-weight: bold; box-shadow: 0 3px 5px rgba(0,0,0,0.6); }
+  button:active { background: #8c5a32; transform: scale(0.95); }
+  #btn-fire { background: linear-gradient(180deg, #b82929, #6e1111); border-color: #ff7b7b; padding: 11px 14px; font-size: 12.5px; }
+  #modal { position: fixed; inset: 0; background: rgba(0,0,0,0.91); display: none; flex-direction: column; justify-content: center; align-items: center; z-index: 50; padding: 14px; text-align: center; overflow-y: auto; }
+  #modal h2 { color: #ffae42; margin-bottom: 6px; font-size: 16px; }
+  #modal p { margin-bottom: 10px; font-size: 12px; line-height: 1.35; max-width: 360px; white-space: pre-line; }
+  .inv-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; width: 100%; max-width: 360px; margin-bottom: 10px; }
+a[href*="netlify.com"], [id*="netlify"], [class*="netlify"], iframe[src*="netlify"] { display: none !important; opacity: 0 !important; pointer-events: none !important; visibility: hidden !important; }
+
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud">
+  <div class="panel">
+    <div class="hp-bar" id="hp-shket">🐕 Шкет: 110/110 HP</div>
+    <div class="hp-bar" id="hp-titka">🎩 Титька: 110/110 HP</div>
+    <div class="hp-bar" id="hp-vitya">🧢 Витя: 110/110 HP</div>
+    <div id="weapon-info">🗡️ Нож Леона RE4 | 🎯 Витя: Обрез (80)</div>
+  </div>
+  <div class="panel" style="text-align: right;">
+    <div id="dist-info">🛣️ До Мопсограда: 9999999999999999999 км</div>
+    <div id="car-info">🚗 Жигули (Титька) | ⛽ 100% | 🔦 ВЫКЛ</div>
+    <div id="cig-info">🚬 Сиги: 20 | 💨 Сигары: 0 | 🔥 Спички: 10</div>
+  </div>
+</div>
+
+<div id="boss-bar">🐇👑 АЛЬФА-ЗАЯЦ: 200 / 200 HP</div>
+<div id="dialog-box"></div>
+<button id="friend-req-btn">🤝 Выручить кента!</button>
+
+<div id="controls">
+  <div class="btn-group">
+    <button id="btn-left">⬅️ Влево</button>
+    <button id="btn-right">➡️ Вправо</button>
+    <button id="btn-gas">⛽ Газ/Стоп</button>
+    <button id="btn-push" style="display:none; background:#b45309; border-color:#fcd34d;">💪 Толкать</button>
+    <button id="btn-lights">🔦 Фары</button>
+    <button id="btn-binoc">🔭 Бинокль</button>
+    <button id="btn-radio">📻 Радио</button>
+    <button id="btn-swap">🔄 Руль</button>
+    <button id="btn-poi" style="display:none; background:#2e6f40; border-color:#7bed9f;">🏚️ Объект!</button>
+  </div>
+  <div class="btn-group" style="justify-content: flex-end;">
+    <button id="btn-smoke">🚬 Затяг</button>
+    <button id="btn-cig-pos">✋ Рот/Лапа</button>
+    <button id="btn-cigar">💨 Сигара</button>
+    <button id="btn-weapon">⚔️ Оружие</button>
+    <button id="btn-inv">🎒 Рюкзак</button>
+    <button id="btn-fire">🔥 ОГОНЬ / УДАР</button>
+  </div>
+</div>
+
+<div id="modal">
+  <h2 id="modal-title">Заголовок</h2>
+  <p id="modal-text">Текст</p>
+  <div class="inv-grid" id="modal-items"></div>
+  <button onclick="closeModal()">Закрыть</button>
+</div><script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+let W, H;
+function resize() { W = canvas.width = window.innerWidth; H = canvas.height = window.innerHeight; }
+window.addEventListener('resize', resize);
+resize();
+
+// Озвучка мопсов (лай, радость, кашель, затяжки, выстрелы, радиошипение)
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+function pugVoice(type) {
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  const now = audioCtx.currentTime;
+  if (type === 'bark') {
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(190, now);
+    osc.frequency.exponentialRampToValueAtTime(340, now + 0.08);
+    osc.frequency.exponentialRampToValueAtTime(115, now + 0.22);
+    gain.gain.setValueAtTime(0.16, now);
+    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.23);
+    osc.start(now); osc.stop(now + 0.24);
+  } else if (type === 'joy') {
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(260, now);
+    osc.frequency.setValueAtTime(360, now + 0.1);
+    osc.frequency.setValueAtTime(480, now + 0.2);
+    gain.gain.setValueAtTime(0.18, now);
+    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+    osc.start(now); osc.stop(now + 0.36);
+  } else if (type === 'cough') {
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(130, now);
+    osc.frequency.linearRampToValueAtTime(75, now + 0.12);
+    osc.frequency.setValueAtTime(120, now + 0.16);
+    osc.frequency.linearRampToValueAtTime(65, now + 0.28);
+    gain.gain.setValueAtTime(0.2, now);
+    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+    osc.start(now); osc.stop(now + 0.31);
+  } else if (type === 'shoot') {
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(145, now);
+    osc.frequency.exponentialRampToValueAtTime(30, now + 0.18);
+    gain.gain.setValueAtTime(0.22, now);
+    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.19);
+    osc.start(now); osc.stop(now + 0.2);
+  } else if (type === 'puff') {
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(420, now);
+    osc.frequency.linearRampToValueAtTime(620, now + 0.14);
+    gain.gain.setValueAtTime(0.06, now);
+    gain.gain.exponentialRampToValueAtTime(0.005, now + 0.15);
+    osc.start(now); osc.stop(now + 0.16);
+  }
+}
+
+function playRadioStatic() {
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  const bufferSize = audioCtx.sampleRate * 0.25;
+  const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+  const noise = audioCtx.createBufferSource();
+  noise.buffer = buffer;
+  const gain = audioCtx.createGain();
+  gain.gain.setValueAtTime(0.04, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.005, audioCtx.currentTime + 0.24);
+  noise.connect(gain); gain.connect(audioCtx.destination);
+  noise.start();
+}
+
+// Состояние игры
+const state = {
+  location: 'garage',
+  distanceLeft: 9999999999999999999n,
+  totalDistance: 9999999999999999999n,
+  driving: false,
+  driver: 'titka',
+  activeHero: 'shket',
+  car: { name: 'Жигули', color: '#c0392b', maxTrunk: 20, speedMult: 1, fuelRate: 0.011 },
+  fuel: 100,
+  lightsOn: false,
+  binocOn: false,
+  radioStation: 0,
+  radioBroken: false,
+  sandstorm: 0,
+  slopeAngle: 0,
+  slopeTimer: 320,
+  timeOfDay: 0,
+  roadCurve: 0,
+  curveTimer: 240,
+  turnWarning: 0,
+  luckBonus: 0,
+  sleeping: false,
+  sleepAnim: 0,
+  arrived: false,
+  arriveAnim: 0,
+  pugs: {
+    shket: { name: 'Шкет', hp: 110, maxHp: 110, alive: true, infectedSec: 0, smokeType: null, puffs: 0, inHand: false, puffAnim: 0, lightAnim: 0, talkAnim: 0, attackAnim: 0 },
+    titka: { name: 'Титька', hp: 110, maxHp: 110, alive: true, infectedSec: 0, smokeType: null, puffs: 0, inHand: false, talkAnim: 0 },
+    vitya: { name: 'Витя', hp: 110, maxHp: 110, alive: true, infectedSec: 0, smokeType: null, puffs: 0, inHand: false, talkAnim: 0 }
+  },
+  inv: {
+    canisters: 3,
+    cigs: 20,
+    cigars: 0,
+    rollMint: 0,
+    rollTea: 0,
+    mint: 1,
+    tea: 1,
+    newspaper: 2,
+    matches: 10,
+    hasZippo: false,
+    zippoFuel: 0,
+    sausage: 3,
+    bread: 3,
+    beer: 2,
+    seeds: 3,
+    seedHandful: 0,
+    vodka: 1,
+    kvass: 1,
+    glasses: 3,
+    drunkTimer: 0,
+    carParts: 0,
+    mutantHide: 0,
+    mutantMeat: 0,
+    cookedMeat: 0,
+    antidote: 0
+  },
+  gear: {
+    shketWeapon: 'knife',
+    hasAxe: false,
+    vityaWeapon: 'shotgun',
+    hasAk47: false,
+    hasCrossbow: false,
+    titkaHasRevolver: false,
+    ammoShotgun: 80,
+    ammoAk47: 0,
+    arrows: 0,
+    ammoRevolver: 0
+  },
+  enemies: [],
+  boss: null,
+  killsCount: 0,
+  cultists: [],
+  enemyBullets: [],
+  pois: [],
+  bullets: [],
+  dialogTimer: 0,
+  friendReq: null
+};
+
+function getUsedSlots() {
+  const i = state.inv;
+  return i.canisters + Math.ceil(i.cigs / 10) + i.cigars + i.rollMint + i.rollTea +
+         i.mint + i.tea + i.newspaper + i.sausage + i.bread + i.beer + i.seeds +
+         i.vodka + i.kvass + i.glasses + i.carParts + i.mutantHide + i.mutantMeat + i.cookedMeat + i.antidote;
+}
+
+function getMaxSlots() {
+  const alivePugs = ['shket', 'titka', 'vitya'].filter(k => state.pugs[k].alive).length;
+  return state.car.maxTrunk + alivePugs * 10;
+}
+
+function sayDialog(text, speakerKey = null, isJoy = false) {
+  const box = document.getElementById('dialog-box');
+  box.innerText = text;
+  box.style.display = 'block';
+  state.dialogTimer = 260;
+  if (speakerKey && state.pugs[speakerKey]) state.pugs[speakerKey].talkAnim = 90;
+  pugVoice(isJoy ? 'joy' : 'bark');
+}
+
+function drawEquippedGear(pugKey, isDriver) {
+  if (pugKey === 'shket') {
+    ctx.save();
+    ctx.translate(-2, 4);
+    ctx.rotate(0.25);
+    ctx.fillStyle = '#18181b'; ctx.fillRect(-2.5, 0, 5, 13);
+    ctx.strokeStyle = '#52525b'; ctx.lineWidth = 1; ctx.strokeRect(-2.5, 0, 5, 13);
+    if (state.gear.shketWeapon !== 'knife' || isDriver) {
+      ctx.fillStyle = '#27272a'; ctx.fillRect(-2, -6, 4, 6);
+      ctx.fillStyle = '#71717a'; ctx.fillRect(-4, -1, 8, 2);
+    }
+    ctx.restore();
+
+    if (state.gear.hasAxe) {
+      ctx.strokeStyle = '#5c3a21'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(-9, 1); ctx.lineTo(8, 16); ctx.stroke();
+      ctx.fillStyle = '#3e2723'; ctx.fillRect(-11, 0, 6, 7);
+      ctx.strokeStyle = '#d4af37'; ctx.lineWidth = 1; ctx.strokeRect(-10, 2, 4, 3);
+      if (state.gear.shketWeapon !== 'axe' || isDriver) {
+        ctx.save(); ctx.translate(-8, 3); ctx.rotate(-0.35);
+        ctx.fillStyle = '#7c4a21'; ctx.fillRect(-1.5, -14, 3.5, 26);
+        ctx.fillStyle = '#475569';
+        ctx.beginPath(); ctx.moveTo(-1, -14); ctx.lineTo(-11, -17); ctx.lineTo(-11, -6); ctx.lineTo(-1, -9); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#e2e8f0'; ctx.fillRect(-12, -17, 2, 11);
+        ctx.restore();
+      }
+    }
+
+    if (!isDriver) {
+      ctx.save();
+      ctx.translate(10, 4);
+      const swing = state.pugs.shket.attackAnim > 0 ? Math.sin(state.pugs.shket.attackAnim * 0.4) * 1.1 : 0;
+      if (state.pugs.shket.attackAnim > 0) state.pugs.shket.attackAnim--;
+      ctx.rotate(swing);
+
+      if (state.gear.shketWeapon === 'axe' && state.gear.hasAxe) {
+        ctx.fillStyle = '#7c4a21'; ctx.beginPath(); ctx.roundRect(-2, -2, 32, 4, 2); ctx.fill();
+        ctx.fillStyle = '#291d12'; ctx.fillRect(0, -2.5, 7, 5);
+        ctx.fillStyle = '#475569';
+        ctx.beginPath(); ctx.moveTo(22, -2); ctx.lineTo(20, -13); ctx.lineTo(33, -15); ctx.lineTo(33, 5); ctx.lineTo(22, 2); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.moveTo(33, -15); ctx.quadraticCurveTo(36, -5, 33, 5); ctx.stroke();
+      } else {
+        ctx.fillStyle = '#18181b'; ctx.fillRect(-2, -2.5, 11, 5);
+        ctx.fillStyle = '#52525b'; ctx.fillRect(-4, -3, 2.5, 6); ctx.fillRect(2, -2.5, 1.5, 5); ctx.fillRect(5, -2.5, 1.5, 5);
+        ctx.fillStyle = '#3f3f46'; ctx.fillRect(9, -6, 3, 12);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.beginPath(); ctx.moveTo(12, -4); ctx.lineTo(26, -4); ctx.lineTo(34, 0); ctx.lineTo(27, 4); ctx.lineTo(12, 4); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(12, 3.5); ctx.lineTo(27, 3.5); ctx.lineTo(34, 0); ctx.stroke();
+        ctx.fillStyle = '#475569'; ctx.fillRect(14, -1.2, 12, 2);
+        ctx.fillStyle = '#64748b';
+        for (let z = 13; z <= 22; z += 3) ctx.fillRect(z, -5.5, 1.5, 1.5);
+      }
+      ctx.restore();
+    }
+  } else if (pugKey === 'vitya') {
+    ctx.save(); ctx.translate(-10, -2); ctx.rotate(-0.35);
+    ctx.fillStyle = state.gear.vityaWeapon === 'ak47' ? '#2c3e50' : '#5c3a21';
+    ctx.fillRect(-2, -16, 4, 30);
+    if (state.gear.vityaWeapon === 'crossbow') {
+      ctx.strokeStyle = '#222'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(-10, -14); ctx.lineTo(10, -14); ctx.stroke();
+    }
+    ctx.restore();
+  } else if (pugKey === 'titka' && state.gear.titkaHasRevolver) {
+    ctx.fillStyle = '#3e2723'; ctx.fillRect(4, 11, 6, 7);
+    if (!isDriver) { ctx.fillStyle = '#7f8c8d'; ctx.fillRect(10, 3, 14, 4); }
+  }
+}
+
+function drawPug(x, y, pugKey, isDriver) {
+  const p = state.pugs[pugKey];
+  if (!p.alive) return;
+  ctx.save();
+  ctx.translate(x, y);
+
+  ctx.fillStyle = pugKey === 'shket' ? '#2b5876' : (pugKey === 'titka' ? '#3d405b' : '#e07a5f');
+  ctx.fillRect(-10, 0, 20, 18);
+  drawEquippedGear(pugKey, isDriver);
+
+  ctx.fillStyle = '#d4a373';
+  ctx.beginPath(); ctx.arc(0, -10, 13, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#2b2118';
+  ctx.beginPath(); ctx.arc(4, -8, 7, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(-9, -18, 5, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(7, -18, 5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(2, -12, 3, 0, Math.PI * 2); ctx.fill();
+ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(3, -12, 1.5, 0, Math.PI * 2); ctx.fill();
+
+if (pugKey === 'shket') {
+  ctx.fillStyle = '#e9c46a'; ctx.fillRect(-14, -23, 28, 4); ctx.fillRect(-9, -29, 18, 6);
+} else if (pugKey === 'titka') {
+  ctx.fillStyle = '#3d2c2e'; ctx.fillRect(-15, -23, 30, 3); ctx.fillRect(-9, -31, 18, 8);
+} else {
+  ctx.fillStyle = '#e63946'; ctx.fillRect(-10, -23, 22, 5);
+}
+
+if (p.puffs > 0) {
+  const maxP = p.smokeType === 'cigar' ? 24 : 12;
+  const ratio = p.puffs / maxP;
+  const isCigar = p.smokeType === 'cigar';
+  const isRoll = p.smokeType === 'rollMint' || p.smokeType === 'rollTea';
+  const isHoldingGun = (pugKey === 'vitya') || (pugKey === 'titka' && state.gear.titkaHasRevolver);
+
+  let sx = 8, sy = -7, ang = 0;
+  if (p.inHand && !isHoldingGun && p.puffAnim <= 0) {
+    sx = 12; sy = 6; ang = -0.3;
+  } else if (p.talkAnim > 0) {
+    p.talkAnim--;
+    ang = Math.sin(p.talkAnim * 0.6) * 0.25;
+  }
+  if (p.puffAnim > 0) p.puffAnim--;
+
+  ctx.save(); ctx.translate(sx, sy); ctx.rotate(ang);
+  const len = (isCigar ? 20 : 14) * ratio;
+  const thick = isCigar ? 5 : 3;
+
+  if (!isCigar && !isRoll) {
+    ctx.fillStyle = '#e09f3e'; ctx.fillRect(0, -1.5, 4, 3);
+    ctx.fillStyle = '#fff'; ctx.fillRect(4, -1.5, len, 3);
+  } else if (isCigar) {
+    ctx.fillStyle = '#5c3317'; ctx.fillRect(0, -2.5, len + 4, thick);
+    ctx.fillStyle = '#d4af37'; ctx.fillRect(3, -2.5, 2, thick);
+  } else {
+    ctx.fillStyle = p.smokeType === 'rollMint' ? '#cce3de' : '#d8cfc4';
+    ctx.fillRect(0, -1.5, len + 3, 3.5);
+  }
+
+  ctx.fillStyle = '#ff4500';
+  ctx.fillRect((isCigar || isRoll ? 3 : 4) + len, -thick / 2, 2.5, thick);
+  if (p.talkAnim > 0 || p.puffAnim > 0 || Math.random() < 0.25) {
+    ctx.fillStyle = 'rgba(220, 220, 220, 0.55)';
+    ctx.beginPath(); ctx.arc(6 + len, -6 - Math.random() * 6, isCigar ? 4.5 : 3, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+if (p.lightAnim > 0) {
+  p.lightAnim--;
+  const grad = ctx.createRadialGradient(18, -7, 2, 18, -7, 65);
+  grad.addColorStop(0, 'rgba(255, 210, 70, 0.95)');
+  grad.addColorStop(1, 'rgba(255, 110, 0, 0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath(); ctx.arc(18, -7, 65, 0, Math.PI * 2); ctx.fill();
+}
+ctx.restore();
+}
+
+function drawCar() {
+  const carX = W * 0.24;
+  const carY = H * 0.72 + state.roadCurve * 18;
+  ctx.save();
+  ctx.translate(carX, carY);
+
+  if (state.lightsOn) {
+    const beam = ctx.createLinearGradient(75, -10, 390, 20);
+    beam.addColorStop(0, 'rgba(255, 250, 190, 0.58)');
+    beam.addColorStop(1, 'rgba(255, 250, 190, 0)');
+    ctx.fillStyle = beam;
+    ctx.beginPath(); ctx.moveTo(75, -12); ctx.lineTo(390, -65); ctx.lineTo(390, 55); ctx.lineTo(75, 5); ctx.closePath(); ctx.fill();
+  }
+
+  if (!state.sleeping && !state.arrived) {
+    const driverKey = state.driver;
+    const passKey = state.driver === 'titka' ? 'shket' : 'titka';
+    drawPug(24, -18, driverKey, true);
+    drawPug(-10, -18, passKey, false);
+    drawPug(-42, -18, 'vitya', false);
+  }
+
+  ctx.fillStyle = state.car.color;
+  if (state.car.name === 'Жигули' || state.car.name === 'Лада 140') {
+    ctx.fillRect(-75, -16, 150, 28); ctx.fillRect(-45, -36, 85, 20);
+    if (state.car.name === 'Лада 140') {
+      ctx.fillStyle = '#111'; ctx.fillRect(-78, -28, 12, 12);
+      ctx.fillStyle = '#fff'; ctx.fillRect(-70, -6, 140, 4);
+    }
+  } else if (state.car.name === 'УАЗик') {
+    ctx.fillRect(-75, -20, 150, 32); ctx.fillRect(-60, -40, 105, 20);
+  } else if (state.car.name === 'Буханка') {
+    ctx.beginPath(); ctx.roundRect(-80, -42, 160, 54, 10); ctx.fill();
+  } else {
+    ctx.fillRect(-105, -48, 210, 60);
+  }
+
+  ctx.fillStyle = 'rgba(180, 225, 245, 0.32)';
+  ctx.fillRect(-38, -33, 30, 15); ctx.fillRect(0, -33, 32, 15);
+
+  ctx.fillStyle = '#111';
+  ctx.beginPath(); ctx.arc(-48, 14, 15, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(48, 14, 15, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#888';
+  ctx.beginPath(); ctx.arc(-48, 14, 6, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(48, 14, 6, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+      }
+  let frame = 0;
+
+function getRoadStage() {
+  const pct = Number((state.distanceLeft * 100n) / state.totalDistance);
+  if (pct > 66) return 'start';
+  if (pct > 25) return 'mid';
+  return 'final';
+}
+
+function spawnPOI() {
+  const isCar = Math.random() < 0.35;
+  let chosenCar;
+  if (Math.random() < 0.015) {
+    chosenCar = { name: 'Лада 140', color: '#00b4d8', maxTrunk: 18, speedMult: 2.5, fuelRate: 0.038 };
+  } else {
+    const cars = [
+      { name: 'УАЗик', color: '#4b5320', maxTrunk: 35, speedMult: 1.1, fuelRate: 0.014 },
+      { name: 'Буханка', color: '#5d737e', maxTrunk: 50, speedMult: 0.95, fuelRate: 0.016 },
+      { name: 'Автобус ПАЗ', color: '#d4a359', maxTrunk: 80, speedMult: 0.85, fuelRate: 0.020 }
+    ];
+    chosenCar = cars[Math.floor(Math.random() * cars.length)];
+  }
+  state.pois.push({
+    x: W + 160,
+    type: isCar ? 'car' : (Math.random() < 0.25 ? 'campfire' : 'building'),
+    carData: chosenCar,
+    working: Math.random() < 0.45,
+    looted: false
+  });
+}
+
+function spawnEnemy() {
+  state.killsCount++;
+  const stage = getRoadStage();
+  const bossEvery = stage === 'start' ? 8 : (stage === 'mid' ? 4 : 3);
+  if (state.killsCount % bossEvery === 0 && !state.boss) {
+    const bossHp = stage === 'final' ? 300 : 200;
+    state.boss = { x: W + 100, y: H * 0.70, hp: bossHp, maxHp: bossHp, speed: stage === 'final' ? 2.2 : 1.8 };
+    document.getElementById('boss-bar').style.display = 'block';
+    sayDialog(stage === 'final' ? "⚠️ ОГРОМНЫЙ АЛЬФА-ЗАЯЦ ФИНАЛА (300 HP)!! Все к оружию!" : "⚠️ ВНИМАНИЕ! АЛЬФА-ЗАЯЦ (200 HP) на дороге!", 'vitya');
+    return;
+  }
+  state.enemies.push({
+    x: W + 60,
+    y: H * 0.72 + (Math.random() * 26 - 13),
+    hp: stage === 'final' ? 95 : 65,
+    speed: 2.3 + Math.random() * 1.8
+  });
+}
+
+function spawnCultistAmbush() {
+  state.driving = false;
+  const hpVal = getRoadStage() === 'final' ? 75 : 45;
+  sayDialog("🐈‍⬛ ЗАСАДА! На обочине 10 котов-культистов с арбалетами! К бою!", 'vitya');
+  for (let i = 0; i < 10; i++) {
+    state.cultists.push({
+      x: W * 0.55 + (i % 5) * 48 + Math.random() * 15,
+      y: H * 0.64 + Math.floor(i / 5) * 32,
+      hp: hpVal,
+      shootTimer: 40 + i * 18
+    });
+  }
+}
+
+const roadChats = [
+  { who: 'titka', text: "Титька: «Шкет, гляди в оба, в этой пустыне зайцы совсем отбитые!»" },
+  { who: 'vitya', text: "Витя: «Пацаны, если увидим заброшку — тормозим, мне бы патронов надыбать.»" },
+  { who: 'shket', text: "Шкет: «До Мопсограда ещё пилить и пилить, берегите бензин и курево.»" },
+  { who: 'titka', text: "Титька: «Эх, щас бы Альфа-зайца завалить да кубинскую сигару раскурить!»" },
+  { who: 'vitya', text: "Витя: «Шкет, у тебя нож Леона прям блестит, как новенький!»" }
+];
+
+function triggerFriendRequest() {
+  const aliveFriends = ['titka', 'vitya'].filter(k => state.pugs[k].alive);
+  if (aliveFriends.length === 0) return;
+  const who = aliveFriends[Math.floor(Math.random() * aliveFriends.length)];
+  const p = state.pugs[who];
+  const askLight = p.puffs > 0 ? false : (Math.random() < 0.5);
+  const msg = askLight
+    ? `${p.name}: «Шкет, подожги сигарету, огонька нет!»`
+    : `${p.name}: «Шкет, дай сигарету, уши пухнут!»`;
+  sayDialog(msg, who);
+  state.friendReq = { who, askLight, timer: 280 };
+  const btn = document.getElementById('friend-req-btn');
+  btn.innerText = askLight ? `🔥 Поджечь сигу (${p.name})` : `🚬 Дать сигарету (${p.name})`;
+  btn.style.display = 'block';
+}
+
+document.getElementById('friend-req-btn').onclick = () => {
+  if (!state.friendReq) return;
+  const p = state.pugs[state.friendReq.who];
+  if (state.friendReq.askLight) {
+    if (!useFireSource()) return;
+    p.smokeType = 'cig'; p.puffs = 12;
+    sayDialog(`🔥 Подкурили ${p.name}! «От души, братцы!»`, state.friendReq.who, true);
+  } else {
+    if (state.inv.cigs <= 0) return sayDialog("🚬 Пачка пустая!");
+    if (!useFireSource()) return;
+    state.inv.cigs--;
+    p.smokeType = 'cig'; p.puffs = 12;
+    sayDialog(`🚬 Угостили ${p.name} сигаретой и прикурили!`, state.friendReq.who, true);
+  }
+  state.friendReq = null;
+  document.getElementById('friend-req-btn').style.display = 'none';
+};
+
+function useFireSource() {
+  if (state.inv.hasZippo && state.inv.zippoFuel > 0) {
+    state.inv.zippoFuel = Math.max(0, state.inv.zippoFuel - 5);
+    state.pugs.shket.lightAnim = 38;
+    return true;
+  } else if (state.inv.matches > 0) {
+    state.inv.matches--;
+    state.pugs.shket.lightAnim = 38;
+    return true;
+  }
+  sayDialog("🔥 Нет спичек и бензина для Zippo!");
+  return false;
+}
+
+function saveGameManual() {
+  const saveObj = { ...state, distanceLeft: state.distanceLeft.toString(), totalDistance: state.totalDistance.toString() };
+  localStorage.setItem('mopsograd_save', JSON.stringify(saveObj));
+  sayDialog("💾 Игра надёжно сохранена в память телефона! Можно смело закрывать до завтра.", state.activeHero, true);
+}
+function loop() {
+  frame++;
+  ctx.clearRect(0, 0, W, H);
+  if (state.inv.drunkTimer > 0) { state.inv.drunkTimer--; state.roadCurve += Math.sin(frame * 0.15) * 0.012; }
+
+  ctx.save();
+  if (state.binocOn) ctx.translate(-W * 0.28, 0);
+
+  state.timeOfDay = (state.timeOfDay + 0.00022) % 1;
+  const nightAlpha = Math.max(0, Math.sin(state.timeOfDay * Math.PI * 2) * 0.8);
+  const stage = getRoadStage();
+
+  // Пустыня и дорога
+  ctx.fillStyle = '#e09f5a'; ctx.fillRect(0, 0, W, H * 0.68);
+  ctx.fillStyle = '#c27d38'; ctx.fillRect(0, H * 0.68, W, H * 0.32);
+  ctx.fillStyle = '#3b3835'; ctx.fillRect(0, H * 0.72 + state.roadCurve * 18, W, 46);
+
+  if (state.location === 'garage') {
+    ctx.fillStyle = 'rgba(55, 40, 30, 0.7)'; ctx.fillRect(0, 0, W, H * 0.72);
+    ctx.fillStyle = '#ffd166'; ctx.font = 'bold 14px sans-serif';
+    ctx.fillText('🏠 ГАРАЖ (3 канистры, бинокль, нож RE4) — Жми «Газ/Стоп»!', 14, H * 0.25);
+  }
+
+  // Склоны вниз (накат без расхода топлива!)
+  if (state.location === 'road' && !state.sleeping && !state.arrived) {
+    state.slopeTimer--;
+    if (state.slopeTimer <= 0) {
+      state.slopeAngle = Math.random() < 0.45 ? 0.25 : 0;
+      state.slopeTimer = 350;
+      if (state.slopeAngle > 0) sayDialog("⛰️ Пошёл СКЛОН ВНИЗ! Катимся накатом, бензин не тратится!", 'titka');
+    }
+  }
+
+  const pushBtn = document.getElementById('btn-push');
+  pushBtn.style.display = (state.location === 'road' && state.fuel <= 0 && state.slopeAngle === 0 && !state.arrived) ? 'inline-block' : 'none';
+
+  const isCoasting = (state.location === 'road' && state.slopeAngle > 0 && !state.sleeping && !state.arrived);
+  if ((state.location === 'road' && state.driving && state.fuel > 0 && !state.sleeping && !state.arrived) || isCoasting) {
+    const canDrive = (state.driver === 'titka' && state.pugs.titka.alive) || (state.driver === 'shket' && state.pugs.shket.alive) || isCoasting;
+    if (canDrive) {
+      const mult = BigInt(Math.round((state.car.speedMult || 1) * 10));
+      state.distanceLeft -= (1250000000000n * mult) / 10n;
+      if (state.distanceLeft <= 0n && !state.arrived) {
+        state.distanceLeft = 0n; state.arrived = true; state.driving = false; state.arriveAnim = 0;
+        localStorage.removeItem('mopsograd_save');
+        sayDialog("🎆 МЫ ДОЕХАЛИ!! ВОТ ОН, МОПСОГРАД!", state.activeHero, true);
+      }
+      if (!isCoasting) state.fuel = Math.max(0, state.fuel - (state.car.fuelRate || 0.011));
+
+      state.curveTimer--;
+      if (state.curveTimer <= 0) {
+        state.turnWarning = Math.random() < 0.5 ? -1 : 1;
+        state.curveTimer = 280;
+        sayDialog(state.turnWarning === -1 ? "⚠️ РЕЗКИЙ ПОВОРОТ ВЛЕВО! Жми ⬅️!" : "⚠️ РЕЗКИЙ ПОВОРОТ ВПРАВО! Жми ➡️!", state.driver);
+      }
+      if (state.turnWarning !== 0) {
+        state.roadCurve += state.turnWarning * 0.014;
+        if (Math.abs(state.roadCurve) > 1.8) {
+          ['shket', 'titka', 'vitya'].forEach(k => { if (state.pugs[k].alive) state.pugs[k].hp = Math.max(0, state.pugs[k].hp - 6); });
+          state.roadCurve = 0; state.turnWarning = 0;
+          sayDialog("💥 Занесло на повороте! Все стукнулись!", 'titka');
+        }
+      }
+
+      if (stage === 'start' && frame % 240 === 0) spawnPOI();
+      if (stage === 'mid' && frame % 520 === 0) spawnPOI();
+      const enemyRate = stage === 'start' ? 140 : (stage === 'mid' ? 105 : 85);
+      if (frame % enemyRate === 0) spawnEnemy();
+      const cultistRate = stage === 'final' ? 450 : 950;
+      if (frame % cultistRate === 0 && state.cultists.length === 0 && !state.boss) spawnCultistAmbush();
+      if (frame % 360 === 0) {
+        const chat = roadChats[Math.floor(Math.random() * roadChats.length)];
+        if (state.pugs[chat.who].alive) sayDialog(chat.text, chat.who);
+      }
+      if (frame % 540 === 0) triggerFriendRequest();
+    } else {
+      state.driving = false;
+      sayDialog("❗ Водитель ранен! Нажми «Руль»!");
+    }
+  }
+
+  // Напарники сами закуривают
+  if (frame % 460 === 0 && !state.sleeping) {
+    ['titka', 'vitya'].forEach(k => {
+      if (state.pugs[k].alive && state.pugs[k].puffs === 0 && state.inv.cigs > 0 && Math.random() < 0.5) {
+        state.inv.cigs--; state.pugs[k].smokeType = 'cig'; state.pugs[k].puffs = 12;
+      }
+    });
+  }
+  if (frame % 95 === 0) ['titka', 'vitya'].forEach(k => { if (state.pugs[k].puffs > 0) state.pugs[k].puffs--; });
+
+  // Заражение (4 минуты = 240 сек) и автосохранение каждые 5 сек
+  if (frame % 60 === 0 && !state.sleeping) {
+    ['shket', 'titka', 'vitya'].forEach(k => {
+      const p = state.pugs[k];
+      if (p.alive && p.infectedSec > 0) {
+        p.infectedSec--;
+        if (p.infectedSec === 0) {
+          p.hp = 0; p.alive = false; pugVoice('cough');
+          sayDialog(`☣️ ${p.name} погиб от заражения...`, k);
+        }
+      }
+    });
+  }
+  if (frame % 300 === 0 && state.location === 'road' && !state.arrived) {
+    const saveObj = { ...state, distanceLeft: state.distanceLeft.toString(), totalDistance: state.totalDistance.toString() };
+    localStorage.setItem('mopsograd_save', JSON.stringify(saveObj));
+  }
+
+  // Белиберда, кашель и безумие при истощении или одиночестве
+  if (frame % 320 === 0 && !state.sleeping && !state.arrived) {
+    const aliveList = ['shket', 'titka', 'vitya'].filter(k => state.pugs[k].alive);
+    const deadList = ['shket', 'titka', 'vitya'].filter(k => !state.pugs[k].alive);
+    if (aliveList.length === 1) {
+      const solo = aliveList[0]; pugVoice('cough');
+      sayDialog(`😢 ${state.pugs[solo].name}: «Кх-кх... Я вам отомщу за друзей! Одни зайцы вокруг... сижку бы...»`, solo);
+    } else if (deadList.length > 0 && aliveList.length > 0 && Math.random() < 0.5) {
+      sayDialog(`😠 ${state.pugs[aliveList[0]].name}: «Какие зайцы-мрази, мы им отомстим за ${state.pugs[deadList[0]].name}!»`, aliveList[0]);
+    } else {
+      const weak = aliveList.find(k => state.pugs[k].hp < 45 || state.pugs[k].infectedSec > 0);
+      if (weak) { pugVoice('cough'); sayDialog(`${state.pugs[weak].name}: «Кх-кх... дайте сигарету, в горле песок...»`, weak); }
+    }
+  }
+
+  // Локации
+  let nearPOI = null;
+  state.pois.forEach(poi => {
+    if (state.driving) poi.x -= 4.5 * (state.car.speedMult || 1);
+    ctx.fillStyle = poi.type === 'building' ? '#7f5539' : (poi.type === 'campfire' ? '#e85d04' : poi.carData.color);
+    ctx.fillRect(poi.x, H * 0.56, poi.type === 'building' ? 115 : 85, 65);
+    ctx.fillStyle = '#fff'; ctx.font = '11px sans-serif';
+    const label = poi.type === 'building' ? '🏚️ Заброшка' : (poi.type === 'campfire' ? '🔥 Костёр' : '🚗 ' + poi.carData.name);
+    ctx.fillText(label, poi.x + 6, H * 0.54);
+    if (Math.abs(poi.x - W * 0.24) < 135 && !poi.looted) nearPOI = poi;
+  });
+  const poiBtn = document.getElementById('btn-poi');
+  poiBtn.style.display = nearPOI ? 'inline-block' : 'none';
+  if (nearPOI) poiBtn.onclick = () => openPOIMenu(nearPOI);
+
+  // Зайцы-мутанты
+  state.enemies.forEach(en => {
+    en.x -= en.speed + (state.driving ? 2.4 : 0);
+    ctx.fillStyle = '#8d99ae';
+    ctx.fillRect(en.x - 10, en.y - 18, 20, 26); ctx.fillRect(en.x - 7, en.y - 34, 5, 16); ctx.fillRect(en.x + 2, en.y - 34, 5, 16);
+    ctx.fillStyle = '#ff0000'; ctx.fillRect(en.x - 5, en.y - 12, 4, 4);
+    if (en.hp <= 0) state.inv.mutantMeat++;
+    if (Math.abs(en.x - W * 0.24) < 55 && frame % 38 === 0) damageRandomPug(10);
+  });
+  state.enemies = state.enemies.filter(e => e.hp > 0 && e.x > -60);
+
+  // 10 котов-культистов с арбалетами
+  if (state.cultists.length > 0) {
+    state.cultists.forEach(c => {
+      ctx.fillStyle = '#240046'; ctx.fillRect(c.x - 11, c.y - 20, 22, 30);
+      ctx.beginPath();
+      ctx.moveTo(c.x - 11, c.y - 20); ctx.lineTo(c.x - 6, c.y - 30); ctx.lineTo(c.x - 1, c.y - 20);
+      ctx.moveTo(c.x + 1, c.y - 20); ctx.lineTo(c.x + 6, c.y - 30); ctx.lineTo(c.x + 11, c.y - 20);
+      ctx.fill();
+      ctx.fillStyle = '#ffbe0b'; ctx.fillRect(c.x - 6, c.y - 14, 4, 3); ctx.fillRect(c.x + 2, c.y - 14, 4, 3);
+      ctx.fillStyle = '#5c3a21'; ctx.fillRect(c.x - 18, c.y - 6, 14, 3);
+      ctx.strokeStyle = '#9ca3af'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(c.x - 16, c.y - 14); ctx.quadraticCurveTo(c.x - 21, c.y - 5, c.x - 16, c.y + 4); ctx.stroke();
+
+      c.shootTimer--;
+      if (c.shootTimer <= 0) {
+        c.shootTimer = 115 + Math.floor(Math.random() * 60);
+        state.enemyBullets.push({ x: c.x - 12, y: c.y - 10 });
+        pugVoice('shoot');
+      }
+    });
+    state.bullets.forEach(b => {
+      state.cultists.forEach(c => {
+        if (!b.hit && Math.abs(b.x - c.x) < 22 && Math.abs(b.y - c.y) < 28) { c.hp -= b.dmg; b.hit = true; }
+      });
+    });
+    const before = state.cultists.length;
+    state.cultists = state.cultists.filter(c => c.hp > 0);
+    if (before > 0 && state.cultists.length === 0) {
+      const bolts = 12 + Math.floor(Math.random() * 8);
+      state.gear.arrows += bolts; state.inv.rollMint += 2; state.inv.antidote += 1;
+      if (!state.gear.hasCrossbow && Math.random() < 0.35) { state.gear.hasCrossbow = true; state.gear.vityaWeapon = 'crossbow'; }
+      sayDialog(`🏆 Положили всех 10 культистов! Собрали +${bolts} стрел, +2 самокрутки и Антидот!`, 'shket', true);
+    }
+  }
+
+  state.enemyBullets.forEach(eb => {
+    eb.x -= 10;
+    ctx.fillStyle = '#d4a373'; ctx.fillRect(eb.x, eb.y, 14, 2.5);
+    ctx.fillStyle = '#ff006e'; ctx.fillRect(eb.x + 12, eb.y - 1.5, 4, 5.5);
+    if (Math.abs(eb.x - W * 0.24) < 35) { eb.hit = true; damageRandomPug(8); }
+  });
+  state.enemyBullets = state.enemyBullets.filter(eb => !eb.hit && eb.x > 0);
+
+  // Босс Альфа-заяц
+  if (state.boss) {
+    const b = state.boss;
+    if (b.x > W * 0.42) b.x -= b.speed;
+    ctx.fillStyle = '#4a4e69';
+    ctx.fillRect(b.x - 24, b.y - 45, 48, 62); ctx.fillRect(b.x - 18, b.y - 78, 11, 34); ctx.fillRect(b.x + 7, b.y - 78, 11, 34);
+    ctx.fillStyle = '#ff0033'; ctx.fillRect(b.x - 14, b.y - 34, 8, 
+                                            8);
+        document.getElementById('boss-bar').innerText = `🐇👑 АЛЬФА-ЗАЯЦ: ${Math.max(0, b.hp)} / ${b.maxHp} HP`;
+    if (b.x <= W * 0.45 && frame % 45 === 0) damageRandomPug(16);
+    if (b.hp <= 0) {
+      state.boss = null; document.getElementById('boss-bar').style.display = 'none';
+      state.inv.cigars += 6; state.inv.mutantHide += 1; state.inv.mutantMeat += 2; state.luckBonus += 0.08;
+      sayDialog("🎉 УРА!! 6 КУБИНСКИХ СИГАР! Не только эти сигареты! + Шкура Альфа-зайца!", 'shket', true);
+    }
+  }
+
+  state.bullets.forEach(b => {
+    b.x += 17; ctx.fillStyle = '#ffea00'; ctx.fillRect(b.x, b.y, 11, 4);
+    state.enemies.forEach(en => { if (Math.abs(b.x - en.x) < 25 && Math.abs(b.y - en.y) < 35) { en.hp -= b.dmg; b.hit = true; } });
+    if (state.boss && Math.abs(b.x - state.boss.x) < 40 && Math.abs(b.y - state.boss.y) < 65) { state.boss.hp -= b.dmg; b.hit = true; }
+  });
+  state.bullets = state.bullets.filter(b => !b.hit && b.x < W);
+
+  drawCar();
+
+  if (state.sleeping) {
+    state.sleepAnim++;
+    const carX = W * 0.24, backX = carX - 36, backY = H * 0.72 + state.roadCurve * 18 - 16;
+    const alivePugs = ['shket', 'titka', 'vitya'].filter(k => state.pugs[k].alive);
+    alivePugs.forEach((key, idx) => {
+      const px = backX - idx * 14, py = backY + (state.sleepAnim < 35 ? -8 + state.sleepAnim * 0.23 : 0);
+      ctx.save(); ctx.translate(px, py);
+      ctx.fillStyle = '#d4a373'; ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#2b2118'; ctx.beginPath(); ctx.arc(3, 2, 5.5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(1, -2, 2.5, 0, Math.PI); ctx.stroke();
+      ctx.restore();
+    });
+    if (state.sleepAnim >= 35) {
+      const w = 46 * Math.min(1, (state.sleepAnim - 35) / 30);
+      ctx.fillStyle = '#5c5470'; ctx.beginPath(); ctx.roundRect(backX - 38, backY + 2, w, 16, 7); ctx.fill();
+      ctx.fillStyle = '#ffe8a3'; ctx.font = 'bold 14px sans-serif';
+      ctx.fillText('💤 Zzz... Спят под шкурой Альфа-зайца', backX - 55, backY - 24);
+    }
+  }
+
+  if (state.arrived) {
+    state.arriveAnim++;
+    const gateX = W * 0.68, groundY = H * 0.72;
+    ctx.fillStyle = '#2b2d42'; ctx.fillRect(gateX - 40, groundY - 140, 55, 140); ctx.fillRect(gateX + 25, groundY - 180, 65, 180);
+    ctx.fillStyle = '#e09f3e'; ctx.fillRect(gateX - 75, groundY - 115, 162, 24);
+    ctx.fillStyle = '#1a120b'; ctx.font = 'bold 13px sans-serif'; ctx.fillText('🏛️ МОПСОГРАД 🏛️', gateX - 60, groundY - 98);
+    const survivors = ['shket', 'titka', 'vitya'].filter(k => state.pugs[k].alive);
+    survivors.forEach((key, i) => {
+      const jump = Math.abs(Math.sin((state.arriveAnim + i * 15) * 0.12)) * 18;
+      drawPug(W * 0.42 + i * 36, groundY - 16 - jump, key, false);
+    });
+    if (state.arriveAnim === 360) {
+      document.getElementById('modal-title').innerText = '🏆 ПОБЕДА! ВЫ ДОЕХАЛИ ДО МОПСОГРАДА!';
+      document.getElementById('modal-text').innerText = `Выжили: ${survivors.map(k => state.pugs[k].name).join(', ')}!`;
+      document.getElementById('modal-items').innerHTML = `<button onclick="location.reload()" style="grid-column: span 2; background:#2e6f40;">🔄 Новое путешествие</button>`;
+      document.getElementById('modal').style.display = 'flex';
+    }
+  }
+
+  if (state.location === 'road' && state.driving && frame % 1100 === 0 && state.sandstorm === 0) {
+    state.sandstorm = 420; sayDialog("🌪️ Поднялась ПЕСЧАНАЯ БУРЯ! Включай фары!", 'titka');
+  }
+  if (state.sandstorm > 0) {
+    state.sandstorm--; state.roadCurve += Math.sin(frame * 0.2) * 0.015;
+    ctx.fillStyle = `rgba(194, 125, 56, ${state.lightsOn ? 0.35 : 0.68})`; ctx.fillRect(0, 0, W, H);
+  }
+
+  if (nightAlpha > 0.05 && !state.sleeping) {
+    const lBoost = state.lightsOn ? 0.36 : 0;
+    const mBoost = state.pugs.shket.lightAnim > 0 ? 0.32 : 0;
+    ctx.fillStyle = `rgba(5, 8, 20, ${Math.max(0, nightAlpha - lBoost - mBoost)})`; ctx.fillRect(0, 0, W, H);
+  }
+
+  ctx.restore();
+  if (state.binocOn) {
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.72)'; ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.beginPath(); ctx.arc(W * 0.36, H * 0.5, H * 0.38, 0, Math.PI * 2); ctx.arc(W * 0.64, H * 0.5, H * 0.38, 0, Math.PI * 2); ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  if (!['shket', 'titka', 'vitya'].some(k => state.pugs[k].alive)) {
+    document.getElementById('modal-title').innerText = '💀 ВСЕ МОПСЫ ПОГИБЛИ';
+    document.getElementById('modal-text').innerText = 'Шкет, Титька и Витя пали в бою. Нажми «Закрыть» для новой игры.';
+    document.getElementById('modal-items').innerHTML = '';
+    document.getElementById('modal').style.display = 'flex';
+    return;
+  }
+
+  if (state.friendReq) { state.friendReq.timer--; if (state.friendReq.timer <= 0) { state.friendReq = null; document.getElementById('friend-req-btn').style.display = 'none'; } }
+  if (state.dialogTimer > 0) { state.dialogTimer--; if (state.dialogTimer === 0) document.getElementById('dialog-box').style.display = 'none'; }
+
+  updateHUD();
+  requestAnimationFrame(loop);
+}
+
+function damageRandomPug(dmg) {
+  const alive = ['shket', 'titka', 'vitya'].filter(k => state.pugs[k].alive);
+  if (alive.length === 0) return;
+  const k = alive[Math.floor(Math.random() * alive.length)];
+  state.pugs[k].hp = Math.max(0, state.pugs[k].hp - dmg);
+  if (state.pugs[k].hp === 0) {
+    state.pugs[k].alive = false;
+    const stillAlive = ['shket', 'titka', 'vitya'].filter(id => state.pugs[id].alive);
+    if (stillAlive.length > 0) {
+      if (state.activeHero === k) { state.activeHero = stillAlive[0]; if (state.driver === k) state.driver = stillAlive[0]; }
+      sayDialog(`💔 Какие зайцы-мрази, мы им отомстим! Бедный ${state.pugs[k].name}... Играем за ${state.pugs[stillAlive[0]].name}`, stillAlive[0]);
+    }
+  }
+}
+
+function updateHUD() {
+  ['shket', 'titka', 'vitya'].forEach(k => {
+    const p = state.pugs[k];
+    const icon = k === 'shket' ? '🐕' : (k === 'titka' ? '🎩' : '🧢');
+    const inf = p.infectedSec > 0 ? ` ☣️${p.infectedSec}с` : '';
+    document.getElementById(`hp-${k}`).innerText = `${icon} ${p.name}: ${p.alive ? p.hp + '/110 HP' + inf : 'ПОГИБ'}`;
+  });
+  const sw = state.gear.shketWeapon === 'axe' ? 'Топор' : 'Нож Леона RE4';
+  const vw = state.gear.vityaWeapon === 'ak47' ? `АК-47 (${state.gear.ammoAk47})` : (state.gear.vityaWeapon === 'crossbow' ? `Арбалет (${state.gear.arrows})` : `Обрез (${state.gear.ammoShotgun})`);
+  document.getElementById('weapon-info').innerText = `🗡️ ${sw} | 🎯 Витя: ${vw}`;
+  document.getElementById('dist-info').innerText = `🛣️ До Мопсограда: ${state.distanceLeft} км`;
+  document.getElementById('car-info').innerText = `🚗 ${state.car.name} (${state.driver === 'titka' ? 'Титька' : 'Шкет'}) | ⛽ ${Math.round(state.fuel)}%`;
+  const fire = state.inv.hasZippo ? `Zippo ${state.inv.zippoFuel}%` : `Спички: ${state.inv.matches}`;
+  document.getElementById('cig-info').innerText = `🚬 Сиги: ${state.inv.cigs} | 💨 Сигары: ${state.inv.cigars} | 🔥 ${fire}`;
+}
+
+function openPOIMenu(poi) {
+  state.driving = false; window.activePOI = poi;
+  if (poi.type === 'campfire') {
+    document.getElementById('modal-title').innerText = '🔥 Придорожный костёр';
+    document.getElementById('modal-text').innerText = 'Можно пожарить мясо зайцев без заражения и погреться!';
+    document.getElementById('modal-items').innerHTML = `
+      <button onclick="cookAllMeat()">🍖 Пожарить мясо (${state.inv.mutantMeat})</button>
+      <button onclick="resolvePOI('restFire')">🔥 Погреться (+20 HP всем)</button>`;
+  } else if (poi.type === 'building') {
+    document.getElementById('modal-title').innerText = '🏚️ Заброшенное здание';
+    document.getElementById('modal-text').innerText = 'Оставить Шкета охранять машину или пойти лутать вместе?';
+    document.getElementById('modal-items').innerHTML = `
+      <button onclick="resolvePOI('scouts')">🛡️ Шкет охраняет, Титька и Витя идут</button>
+      <button onclick="resolvePOI('together')">🤝 Лутать вместе с Витей</button>`;
+  } else {
+    document.getElementById('modal-title').innerText = `🚗 Найдена: ${poi.carData.name}`;
+    document.getElementById('modal-text').innerText = poi.working ? 'Машина на ходу!' : 'Машина не заводится — вытолкаем втроём?';
+    document.getElementById('modal-items').innerHTML = `
+      <button onclick="resolvePOI('takeCar')">🔧 Пересесть и перегрузить вещи</button>
+      <button onclick="resolvePOI('siphonFuel')" style="background:#2b5876;">⛽ Слить бензин в свою машину</button>`;
+  }
+  document.getElementById('modal').style.display = 'flex';
+}
+
+function resolvePOI(mode) {
+  const poi = window.activePOI; if (!poi) return;
+  poi.looted = true; closeModal();
+  if (mode === 'restFire') {
+    ['shket', 'titka', 'vitya'].forEach(k => { if (state.pugs[k].alive) state.pugs[k].hp = Math.min(110, state.pugs[k].hp + 20); });
+    return sayDialog("🔥 Погрелись у костра (+20 HP всем)!", state.activeHero, true);
+  }
+  if (mode === 'siphonFuel') {
+    const add = Math.min(100 - state.fuel, 35); state.fuel += add;
+    return sayDialog(`⛽ Слили +${Math.round(add)}% бензина из ${poi.carData.name}!`, 'titka', true);
+  }
+  if (mode === 'takeCar') {
+    state.car = poi.carData; state.fuel = 90;
+    return sayDialog(poi.carData.name === 'Лада 140' ? "🏎️ ОФИГЕТЬ!! Нашли редчайшую ЛАДУ 140!" : `🚗 Пересели в ${poi.carData.name}!`, 'shket', true);
+  }
+  if (getUsedSlots() >= getMaxSlots()) return sayDialog("🎒 Рюкзак и багажник забиты! Освободи место.", 'vitya');
+
+  let log = []; const luck = state.luckBonus;
+  if (Math.random() < 0.85) { state.inv.cigs += 6; log.push('🚬 Сигареты (+6)'); }
+  if (Math.random() < 0.85) { state.inv.matches += 4; log.push('🔥 Спички (+4)'); }
+  if (Math.random() < 0.70) { state.inv.mint++; state.inv.tea++; state.inv.newspaper += 2; log.push('🌿 Мята, чай и газеты'); }
+if (Math.random() < 0.75) { state.inv.seeds += 2; log.push('🌻 Семечки (+2)'); }
+  if (Math.random() < 0.60) { state.inv.kvass++; state.inv.vodka++; state.inv.glasses++; log.push('🍾 Водка, квас и стакан'); }
+  if (Math.random() < 0.65 && !state.gear.hasAxe) { state.gear.hasAxe = true; state.gear.shketWeapon = 'axe'; log.push('🪓 ТОПОР!'); }
+  if (Math.random() < 0.55) { state.gear.ammoShotgun += 16; log.push('📦 Патроны (+16)'); }
+  if (Math.random() < 0.28 + luck) { state.inv.hasZippo = true; state.inv.zippoFuel = 100; log.push('🔥 ZIPPO + топливо!'); }
+  if (Math.random() < 0.25 + luck) { state.inv.antidote++; log.push('🧪 Антидот!'); }
+  if (Math.random() < 0.22 + luck) { state.gear.hasCrossbow = true; state.gear.vityaWeapon = 'crossbow'; state.gear.arrows += 10; log.push('🏹 Арбалет!'); }
+  if (Math.random() < 0.22 + luck) { state.gear.titkaHasRevolver = true; state.gear.ammoRevolver += 18; log.push('🔫 Револьвер!'); }
+  if (Math.random() < 0.10 + luck) { state.gear.hasAk47 = true; state.gear.vityaWeapon = 'ak47'; state.gear.ammoAk47 += 60; log.push('🔥 АК-47!'); }
+  if (mode === 'scouts' && Math.random() < 0.25) { state.car = { name: 'УАЗик', color: '#4b5320', maxTrunk: 35, speedMult: 1.1, fuelRate: 0.014 }; log.push('🚙 Выехали на УАЗике!'); }
+  sayDialog(`🎒 Нашли: ${log.join(', ')}`, mode === 'scouts' ? 'vitya' : 'shket', true);
+}
+
+document.getElementById('btn-gas').onclick = () => { if (!state.sleeping) { if (state.location === 'garage') state.location = 'road'; state.driving = !state.driving; } };
+document.getElementById('btn-left').onclick = () => { state.roadCurve = Math.max(-1.5, state.roadCurve - 0.55); state.turnWarning = 0; };
+document.getElementById('btn-right').onclick = () => { state.roadCurve = Math.min(1.5, state.roadCurve + 0.55); state.turnWarning = 0; };
+document.getElementById('btn-push').onclick = () => { state.distanceLeft -= 450000000000n; state.pois.forEach(p => p.x -= 18); pugVoice('cough'); sayDialog("💪 Толкаем машину по пустыне!", state.activeHero); };
+document.getElementById('btn-lights').onclick = () => { state.lightsOn = !state.lightsOn; };
+document.getElementById('btn-binoc').onclick = () => { state.binocOn = !state.binocOn; sayDialog(state.binocOn ? "🔭 Смотрю в бинокль вдаль..." : "🔭 Убрал бинокль.", 'shket'); };
+document.getElementById('btn-swap').onclick = () => {
+  if (state.driver === 'titka' && state.pugs.shket.alive) { state.driver = 'shket'; sayDialog("🔄 Шкет сел за руль!", 'shket'); }
+  else if (state.pugs.titka.alive) { state.driver = 'titka'; sayDialog("🔄 Титька снова за рулём!", 'titka'); }
+};
+
+let radioInterval = null;
+document.getElementById('btn-radio').onclick = () => {
+  if (state.radioBroken) {
+    playRadioStatic();
+    if (Math.random() < 0.45) { state.radioBroken = false; sayDialog("👊 *БАМ!* Магнитола снова работает!", 'titka', true); }
+    else sayDialog("📻 *Пш-ш-ш...* Радио сломалось от тряски! Постучи ещё.", 'titka');
+    return;
+  }
+  state.radioStation = (state.radioStation + 1) % 3; clearInterval(radioInterval);
+  if (state.radioStation === 0) sayDialog("📻 Радио выключено.", 'titka');
+  else if (state.radioStation === 1) {
+    sayDialog("📻 Включили «Мопсоград FM»!", 'vitya', true);
+    let step = 0; const notes =[261.63, 329.63, 392.00, 523.25]
+
+    radioInterval = setInterval(() => {
+      if (state.radioStation !== 1 || state.sleeping) return;
+      if (Math.random() < 0.015) { state.radioBroken = true; state.radioStation = 0; clearInterval(radioInterval); playRadioStatic(); sayDialog("💥 *ПШ-Ш!* Радио сломалось!", 'titka'); return; }
+      if (state.sandstorm > 0 || Math.random() < 0.25) playRadioStatic();
+      else {
+        const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+        osc.type = 'triangle'; osc.frequency.setValueAtTime(notes[step % notes.length], audioCtx.currentTime);
+        g.gain.setValueAtTime(0.05, audioCtx.currentTime); g.gain.exponentialRampToValueAtTime(0.005, audioCtx.currentTime + 0.22);
+        osc.connect(g); g.connect(audioCtx.destination); osc.start(); osc.stop(audioCtx.currentTime + 0.23); step++;
+      }
+    }, 340);
+  } else sayDialog("📻 Волна Выживших: «Впереди замечены коты-арбалетчики и Альфа-зайцы!»", 'shket');
+};
+
+document.getElementById('btn-cig-pos').onclick = () => {
+  const s = state.pugs.shket; if (s.puffs <= 0) return sayDialog("🚬 Сначала закури!");
+  if (state.activeHero === 'vitya' || (state.activeHero === 'titka' && state.gear.titkaHasRevolver)) {
+    s.inHand = false; return sayDialog("🔫 Лапы заняты оружием — сигарета только в зубах!");
+  }
+  s.inHand = !s.inHand; sayDialog(s.inHand ? "✋ Переложил в лапу" : "👄 Взял в зубы", state.activeHero);
+};
+
+document.getElementById('btn-smoke').onclick = () => {
+  const s = state.pugs.shket;
+  if (s.puffs <= 0) {
+    let type = null;
+    if (state.inv.rollMint > 0) { state.inv.rollMint--; type = 'rollMint'; }
+    else if (state.inv.rollTea > 0) { state.inv.rollTea--; type = 'rollTea'; }
+    else if (state.inv.cigs > 0) { state.inv.cigs--; type = 'cig'; }
+    else return sayDialog("🚬 Нет сигарет и самокруток!");
+    if (!useFireSource()) return;
+    s.smokeType = type; s.puffs = 12; s.puffAnim = 25; pugVoice('puff');
+    sayDialog("🔥 Чирк! Прикурил!", 'shket');
+  } else {
+    s.puffs--; s.puffAnim = 28; pugVoice(s.hp < 45 ? 'cough' : 'puff');
+    if (s.puffs === 0) {
+      if (s.smokeType === 'rollMint') s.hp = Math.min(110, s.hp + 8);
+      if (s.smokeType === 'rollTea') s.hp = Math.min(110, s.hp + 5);
+      sayDialog("🚬 Докурил до фильтра!", 'shket');
+    }
+  }
+};
+
+document.getElementById('btn-cigar').onclick = () => {
+  if (state.inv.cigars <= 0) return sayDialog("💨 Кубинских сигар пока нет!");
+  if (!useFireSource()) return;
+  state.inv.cigars--; const s = state.pugs.shket; s.smokeType = 'cigar'; s.puffs = 24; s.puffAnim = 30;
+  ['shket', 'titka', 'vitya'].forEach(k => { if (state.pugs[k].alive) state.pugs[k].hp = Math.min(110, state.pugs[k].hp + 10); });
+  sayDialog("💨 Эх, кубинская сигара!! (+10 HP всем)!", 'shket', true);
+};
+
+document.getElementById('btn-weapon').onclick = () => {
+  if (state.gear.hasAxe) state.gear.shketWeapon = state.gear.shketWeapon === 'knife' ? 'axe' : 'knife';
+  const vList = ['shotgun'];
+  if (state.gear.hasCrossbow) vList.push('crossbow');
+  if (state.gear.hasAk47) vList.push('ak47');
+  state.gear.vityaWeapon = vList[(vList.indexOf(state.gear.vityaWeapon) + 1) % vList.length];
+};
+
+document.getElementById('btn-fire').onclick = () => {
+  const carX = W * 0.24, carY = H * 0.72 + state.roadCurve * 18;
+  ['shket', 'titka', 'vitya'].forEach(k => { if (state.pugs[k].puffs > 0) state.pugs[k].inHand = false; });
+  pugVoice('shoot');
+  if (state.pugs.shket.alive) {
+    state.pugs.shket.attackAnim = 16;
+    const dmg = state.gear.shketWeapon === 'axe' ? 65 : 42;
+    state.enemies.forEach(en => { if (Math.abs(en.x - carX) < 125) en.hp -= dmg; });
+    if (state.boss && Math.abs(state.boss.x - carX) < 140) state.boss.hp -= dmg;
+    state.cultists.forEach(c => { if (Math.abs(c.x - carX) < 160) c.hp -= dmg; });
+  }
+  if (state.pugs.vitya.alive) {
+    if (state.gear.vityaWeapon === 'ak47' && state.gear.ammoAk47 > 0) { state.gear.ammoAk47--; state.bullets.push({ x: carX + 10, y: carY - 18, dmg: 55 }); }
+    else if (state.gear.vityaWeapon === 'crossbow' && state.gear.arrows > 0) { state.gear.arrows--; state.bullets.push({ x: carX + 10, y: carY - 18, dmg: 110 }); }
+    else if (state.gear.ammoShotgun > 0) { state.gear.ammoShotgun--; state.bullets.push({ x: carX + 10, y: carY - 18, dmg: 50 }); }
+  }
+  if (state.pugs.titka.alive && state.gear.titkaHasRevolver && state.gear.ammoRevolver > 0) {
+    state.gear.ammoRevolver--; state.bullets.push({ x: carX + 25, y: carY - 14, dmg: 75 });
+  }
+};
+
+document.getElementById('btn-inv').onclick = () => {
+  document.getElementById('modal-title').innerText = `🎒 Рюкзак и Багажник (${getUsedSlots()}/${getMaxSlots()} мест)`;
+  document.getElementById('modal-text').innerText =
+    `Канистры: ${state.inv.canisters} | Мята/Чай/Газеты: ${state.inv.mint}/${state.inv.tea}/${state.inv.newspaper}\n` +
+    `Водка/Квас/Стаканы: ${state.inv.vodka}/${state.inv.kvass}/${state.inv.glasses} | Мясо сырое/жарен: ${state.inv.mutantMeat}/${state.inv.cookedMeat}`;
+  document.getElementById('modal-items').innerHTML = `
+    <button onclick="craftRoll('mint')">🌿 Самокрутка с мятой</button>
+    <button onclick="craftRoll('tea')">🍂 Самокрутка с чаем</button>
+    <button onclick="pourDrinks('kvass')">🥛 Разлить КВАС (+15 HP)</button>
+    <button onclick="pourDrinks('vodka')">🥃 Разлить ВОДКУ (+20 HP)</button>
+    <button onclick="eatSeeds()">🌻 Семечки (${state.inv.seeds} п.)</button>
+    <button onclick="useItem('fuel')">⛽ Залить канистру</button>
+    <button onclick="useItem('food')">🥩 Поесть (+25 HP)</button>
+    <button onclick="useAntidote()">🧪 Антидот (${state.inv.antidote})</button>
+    <button onclick="eatMutantMeat(true)" style="background:#6e1111;">🍖 Съесть зайца (☣️ 4 мин)</button>
+    <button onclick="sleepUnderHide()" style="background:#4a4e69;">🛌 Спать под шкурой</button>
+    <button onclick="openShareMenu()" style="background:#2b5876;">🤝 Поделиться с кентами</button>
+    <button onclick="saveGameManual()" style="background:#2e6f40;">💾 Сохранить игру</button>`;
+  document.getElementById('modal').style.display = 'flex';
+};
+
+function craftRoll(k) {
+  if (state.inv.newspaper <= 0) return sayDialog("📰 Нужна газета!");
+  if (k === 'mint' && state.inv.mint > 0) { state.inv.newspaper--; state.inv.mint--; state.inv.rollMint++; }
+  else if (k === 'tea' && state.inv.tea > 0) { state.inv.newspaper--; state.inv.tea--; state.inv.rollTea++; }
+  else return sayDialog("❌ Не хватает травы или чая!");
+  document.getElementById('btn-inv').onclick();
+}
+
+function pourDrinks(d) {
+  const alive = ['shket', 'titka', 'vitya'].filter(k => state.pugs[k].alive);
+  if (state.inv.glasses < alive.length) return sayDialog(`🥛 Нужно ${alive.length} стакана!`);
+    if (d === 'kvass' && state.inv.kvass > 0) { state.inv.kvass--; alive.forEach(k => state.pugs[k].hp = Math.min(110, state.pugs[k].hp + 15)); closeModal(); sayDialog("🥛 Разлили холодный квас по стаканам (+15 HP)!", alive[0], true); }
+  else if (d === 'vodka' && state.inv.vodka > 0) { state.inv.vodka--; state.inv.drunkTimer = 240; alive.forEach(k => state.pugs[k].hp = Math.min(110, state.pugs[k].hp + 20)); closeModal(); sayDialog("🥃 Разлили водку по стаканам! За Мопсоград (+20 HP)!", alive[0], true); }
+  else sayDialog("❌ Напиток закончился!");
+}
+
+function eatSeeds() {
+  if (state.inv.seedHandful <= 0) { if (state.inv.seeds <= 0) return sayDialog("🌻 Семечки кончились!"); state.inv.seeds--; state.inv.seedHandful = 10; }
+  state.inv.seedHandful--;
+  ['shket', 'titka', 'vitya'].forEach(k => { if (state.pugs[k].alive) state.pugs[k].hp = Math.min(110, state.pugs[k].hp + 5); });
+  sayDialog("🌻 Пощёлкали семечки (+5 HP всем)!", state.activeHero, true);
+  document.getElementById('btn-inv').onclick();
+}
+
+function useItem(t) {
+  if (t === 'fuel' && state.inv.canisters > 0) { state.inv.canisters--; state.fuel = Math.min(100, state.fuel + 50); }
+  if (t === 'food' && (state.inv.sausage > 0 || state.inv.bread > 0 || state.inv.cookedMeat > 0)) {
+    if (state.inv.cookedMeat > 0) state.inv.cookedMeat--; else if (state.inv.sausage > 0) state.inv.sausage--; else state.inv.bread--;
+    ['shket', 'titka', 'vitya'].forEach(k => { if (state.pugs[k].alive) state.pugs[k].hp = Math.min(110, state.pugs[k].hp + 25); });
+  }
+  document.getElementById('btn-inv').onclick();
+}
+
+function cookAllMeat() { state.inv.cookedMeat += state.inv.mutantMeat; state.inv.mutantMeat = 0; closeModal(); sayDialog("🔥 Пожарили всё мясо зайцев!", state.activeHero, true); }
+function useAntidote() { if (state.inv.antidote > 0) { state.inv.antidote--; ['shket', 'titka', 'vitya'].forEach(k => state.pugs[k].infectedSec = 0); closeModal(); sayDialog("🧪 Заражение остановлено!", state.activeHero, true); } }
+function eatMutantMeat(all) {
+  if (state.inv.mutantMeat <= 0) return sayDialog("🐇 Нет сырого мяса!");
+  state.inv.mutantMeat--;
+  ['shket', 'titka', 'vitya'].filter(k => state.pugs[k].alive).forEach(k => { state.pugs[k].hp = Math.min(110, state.pugs[k].hp + 35); state.pugs[k].infectedSec = 240; });
+  closeModal(); pugVoice('cough'); sayDialog("☣️ Съели сырого зайца! Пошло ЗАРАЖЕНИЕ (4:00)!", state.activeHero);
+}
+
+function sleepUnderHide() {
+  if (state.inv.mutantHide <= 0) return sayDialog("🐇 Сначала добудь шкуру Альфа-зайца!");
+  closeModal(); state.driving = false; state.sleeping = true; state.sleepAnim = 0;
+  setTimeout(() => {
+    state.sleeping = false; state.timeOfDay = 0.05;
+    ['shket', 'titka', 'vitya'].forEach(k => { if (state.pugs[k].alive) state.pugs[k].hp = Math.min(110, state.pugs[k].hp + 40); });
+    sayDialog("☀️ Выспались под шкурой Альфа-зайца (+40 HP всем)!", 'vitya', true);
+  }, 4500);
+}
+
+function openShareMenu() {
+  document.getElementById('modal-title').innerText = '🤝 Поделиться с кентами';
+  document.getElementById('modal-items').innerHTML = `
+    <button onclick="shareRes('titka','food')">🥩 Еду Титьке</button>
+    <button onclick="shareRes('vitya','food')">🥩 Еду Вите</button>
+    <button onclick="shareRes('titka','drink')">🍺 Питьё Титьке</button>
+    <button onclick="shareRes('vitya','drink')">🍺 Питьё Вите</button>`;
+}
+function shareRes(k, kind) {
+  if (!state.pugs[k].alive) return;
+  if (kind === 'food' && (state.inv.sausage > 0 || state.inv.bread > 0)) { if (state.inv.sausage > 0) state.inv.sausage--; else state.inv.bread--; state.pugs[k].hp = Math.min(110, state.pugs[k].hp + 25); sayDialog(`🤝 Поделились едой с ${state.pugs[k].name}!`, k, true); }
+  if (kind === 'drink' && (state.inv.beer > 0 || state.inv.kvass > 0)) { if (state.inv.beer > 0) state.inv.beer--; else state.inv.kvass--; state.pugs[k].hp = Math.min(110, state.pugs[k].hp + 15); sayDialog(`🍻 Угостили ${state.pugs[k].name}!`, k, true); }
+}
+
+function closeModal() {
+  if (!['shket', 'titka', 'vitya'].some(k => state.pugs[k].alive)) { localStorage.removeItem('mopsograd_save'); location.reload(); return; }
+  document.getElementById('modal').style.display = 'none';
+}
+
+const savedData = localStorage.getItem('mopsograd_save');
+if (savedData) {
+  try {
+    const p = JSON.parse(savedData); Object.assign(state, p);
+    state.distanceLeft = BigInt(p.distanceLeft || "9999999999999999999");
+    state.totalDistance = BigInt(p.totalDistance || "9999999999999999999");
+    state.driving = false; state.sleeping = false;
+  } catch (e) {}
+}
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+loop();
+</script>
+  <script>
+  setInterval(() => {
+    document.querySelectorAll('div, iframe, a').forEach(el => {
+      if (el.innerText && el.innerText.includes('Netlify')) {
+        el.style.display = 'none';
+      }
+    });
+  }, 300);
+</script>
+
+</body>
+</html>
